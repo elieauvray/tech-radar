@@ -11,6 +11,7 @@
 <script src="https://d3js.org/d3.v7.min.js"></script>
 <script src="radar.js"></script>
 <script src="technology-mapping.js"></script>
+<script src="technology-filters.js"></script>
 <script src="technology-validation.js"></script>
 <script src="theme-switcher.js"></script>
 <script>
@@ -28,6 +29,22 @@ document.documentElement.setAttribute('data-theme', ThemeSwitcher.loadTheme());
 
 <div class="radar-container">
 <svg id="radar"></svg>
+<div id="radar-filters" class="radar-filters">
+<div class="radar-filters-row">
+<div class="radar-filter">
+<label for="filter-type">Type</label>
+<select id="filter-type"></select>
+</div>
+<div class="radar-filter">
+<label for="filter-status">Status</label>
+<select id="filter-status"></select>
+</div>
+</div>
+<div class="radar-filters-summary">
+<span id="filter-summary" aria-live="polite"></span>
+<a href="?" id="filter-reset" class="filter-reset" hidden>Reset</a>
+</div>
+</div>
 <button type="button" id="add-technology" class="add-technology-btn">Add a technology</button>
 </div>
 
@@ -134,10 +151,92 @@ function render() {
     // rebuilt on every render: radar_visualization mutates its entries
     entries: technologies.map(TechnologyMapping.toRadarEntry),
     on_entry_click: function(entry) {
+      // entries dimmed by the filters are not clickable
+      if (!entryMatchesFilters(entry, currentFilters())) return;
       showDetails(entry);
     }
   });
+  // radar_visualization redraws everything: dim again what the filters exclude
+  applyFilters();
 }
+
+// ---- Type / Status filters ----
+var filterTypeSelect = document.getElementById('filter-type');
+var filterStatusSelect = document.getElementById('filter-status');
+var filterSummary = document.getElementById('filter-summary');
+var filterReset = document.getElementById('filter-reset');
+
+function fillFilterSelect(select, allLabel, values) {
+  var all = document.createElement('option');
+  all.value = TechnologyFilters.ALL;
+  all.textContent = allLabel;
+  select.appendChild(all);
+  values.forEach(function(value) {
+    var option = document.createElement('option');
+    option.value = value;
+    option.textContent = value;
+    select.appendChild(option);
+  });
+}
+
+fillFilterSelect(filterTypeSelect, 'All types', TechnologyFilters.TYPE_OPTIONS);
+fillFilterSelect(filterStatusSelect, 'All statuses', TechnologyFilters.STATUS_OPTIONS);
+
+function currentFilters() {
+  return { type: filterTypeSelect.value, status: filterStatusSelect.value };
+}
+
+function setFilters(filters) {
+  filterTypeSelect.value = filters.type;
+  filterStatusSelect.value = filters.status;
+}
+
+// a radar entry carries the numeric quadrant and ring, the filters use type and status
+function entryMatchesFilters(entry, filters) {
+  return TechnologyFilters.matches(filters, {
+    type: TechnologyMapping.quadrantToType(entry.quadrant),
+    status: TechnologyMapping.ringToStatus(entry.ring)
+  });
+}
+
+// Dims the blips and legend entries that do not match, in place: nothing is
+// removed or moved, and no data is fetched again.
+function applyFilters() {
+  var filters = currentFilters();
+  var active = TechnologyFilters.isActive(filters);
+
+  d3.selectAll('#radar #rink .blip').classed('dimmed', function(d) {
+    return !entryMatchesFilters(d, filters);
+  });
+  d3.selectAll('#radar a.legend-entry')
+    .classed('dimmed', function(d) {
+      return !entryMatchesFilters(d, filters);
+    })
+    .attr('aria-disabled', function(d) {
+      return entryMatchesFilters(d, filters) ? null : 'true';
+    })
+    .attr('tabindex', function(d) {
+      return entryMatchesFilters(d, filters) ? null : '-1';
+    });
+
+  filterSummary.textContent = configData ?
+    'Showing ' + TechnologyFilters.countMatching(filters, technologies) + ' of ' + technologies.length + ' technologies' :
+    '';
+  filterReset.hidden = !active;
+
+  history.replaceState(null, '', location.pathname + TechnologyFilters.buildSearch(location.search, filters) + location.hash);
+}
+
+filterTypeSelect.addEventListener('change', applyFilters);
+filterStatusSelect.addEventListener('change', applyFilters);
+filterReset.addEventListener('click', function(event) {
+  event.preventDefault();
+  setFilters(TechnologyFilters.reset());
+  applyFilters();
+});
+
+// the filters of the URL are applied from the first render on
+setFilters(TechnologyFilters.parseFilters(location.search));
 
 // ---- Theme switch ----
 var themeToggle = document.getElementById('theme-toggle');

@@ -42,6 +42,82 @@ li {
   background: #f2f2f2;
 }
 
+/* Type / Status filters: centred on the radar, over the title band
+   (the band is drawn inside the svg, at y≈44–95). The wrapper lets clicks
+   through; only the controls themselves are interactive. */
+.radar-filters {
+  position: absolute;
+  top: 48px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  pointer-events: none;
+  font-family: Arial, Helvetica, sans-serif;
+}
+.radar-filters-row {
+  display: flex;
+  gap: 12px;
+}
+.radar-filter label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+.radar-filter select {
+  box-sizing: border-box;
+  height: 34px;
+  padding: 0 28px 0 12px;
+  border: 1px solid rgba(255, 255, 255, 0.6);
+  border-radius: 6px;
+  background-color: rgba(0, 0, 0, 0.55);
+  color: #fff;
+  font-family: inherit;
+  font-size: 14px;
+  cursor: pointer;
+  pointer-events: auto;
+}
+.radar-filter select:hover {
+  background-color: rgba(0, 0, 0, 0.7);
+}
+.radar-filter select:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+.radar-filter select option {
+  background: #1a1a1a;
+  color: #fff;
+}
+/* counter and Reset sit below the band, on the page background */
+.radar-filters-summary {
+  display: flex;
+  gap: 10px;
+  margin-top: 18px;
+  color: #333;
+  font-size: 13px;
+  white-space: nowrap;
+}
+.filter-reset {
+  color: #e9041e;
+  font-weight: bold;
+  pointer-events: auto;
+}
+.filter-reset:focus-visible {
+  outline: 2px solid #e9041e;
+  outline-offset: 2px;
+}
+
+/* entries excluded by the filters: dimmed in place, not clickable */
+.dimmed {
+  opacity: 0.15;
+  pointer-events: none;
+}
+
 /* theme switch button, fixed at the bottom left of the viewport (below the modals) */
 .theme-toggle-btn {
   position: fixed;

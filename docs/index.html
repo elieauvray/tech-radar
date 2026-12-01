@@ -11,6 +11,7 @@
 <script src="https://d3js.org/d3.v7.min.js"></script>
 <script src="radar.js"></script>
 <script src="technology-mapping.js"></script>
+<script src="technology-filter.js"></script>
 <script src="technology-validation.js"></script>
 <script src="theme-switcher.js"></script>
 <script>
@@ -28,6 +29,18 @@ document.documentElement.setAttribute('data-theme', ThemeSwitcher.loadTheme());
 
 <div class="radar-container">
 <svg id="radar"></svg>
+<div class="radar-filters" role="group" aria-label="Filters">
+<div class="radar-filters-row">
+<label for="filter-type" class="visually-hidden">Type</label>
+<select id="filter-type" name="type"></select>
+<label for="filter-status" class="visually-hidden">Status</label>
+<select id="filter-status" name="status"></select>
+</div>
+<div class="radar-filters-summary">
+<span id="filter-counter" aria-live="polite"></span>
+<a id="filter-reset" href="./" hidden>Reset</a>
+</div>
+</div>
 <button type="button" id="add-technology" class="add-technology-btn">Add a technology</button>
 </div>
 
@@ -134,10 +147,119 @@ function render() {
     // rebuilt on every render: radar_visualization mutates its entries
     entries: technologies.map(TechnologyMapping.toRadarEntry),
     on_entry_click: function(entry) {
+      // dimmed entries are not clickable (pointer events are off, this also guards the keyboard)
+      if (!entryMatches(entry.id)) return;
       showDetails(entry);
     }
   });
+  // the radar was redrawn from scratch: dim the non-matching entries again
+  applyFilters();
 }
+
+// ---- Type / Status filters ----
+// Filtering only dims the drawn blips and legend entries. The radar is never redrawn
+// with fewer entries (the seeded layout walks through all of them), so nothing moves.
+var filterType = document.getElementById('filter-type');
+var filterStatus = document.getElementById('filter-status');
+var filterCounter = document.getElementById('filter-counter');
+var filterReset = document.getElementById('filter-reset');
+var DIMMED_OPACITY = '0.15';
+// the active filters, restored from the URL (unknown values count as "All")
+var filters = TechnologyFilter.parseFilters(window.location.search);
+
+function fillFilter(select, allLabel, values) {
+  var all = document.createElement('option');
+  all.value = TechnologyFilter.ALL;
+  all.textContent = allLabel;
+  select.appendChild(all);
+  values.forEach(function(value) {
+    var option = document.createElement('option');
+    option.value = value;
+    option.textContent = value;
+    select.appendChild(option);
+  });
+}
+
+fillFilter(filterType, 'All types', TechnologyFilter.TYPE_VALUES);
+fillFilter(filterStatus, 'All statuses', TechnologyFilter.STATUS_VALUES);
+
+function syncFilterControls() {
+  filterType.value = filters.type;
+  filterStatus.value = filters.status;
+}
+
+syncFilterControls();
+
+// is the technology with this radar entry id (String(row.number)) shown at full opacity?
+function entryMatches(id) {
+  for (var i = 0; i < technologies.length; i++) {
+    if (String(technologies[i].number) === id) {
+      return TechnologyFilter.matches(technologies[i], filters);
+    }
+  }
+  return true;
+}
+
+function applyFilters() {
+  var matching = {};
+  technologies.forEach(function(row) {
+    if (TechnologyFilter.matches(row, filters)) matching[String(row.number)] = true;
+  });
+  function isShown(id) {
+    return Object.prototype.hasOwnProperty.call(matching, id);
+  }
+
+  d3.selectAll('#radar #rink .blip').each(function(d) {
+    var dimmed = !isShown(d.id);
+    this.style.opacity = dimmed ? DIMMED_OPACITY : '';
+    this.style.pointerEvents = dimmed ? 'none' : '';
+  });
+
+  d3.selectAll('#radar a.legend-entry').each(function(d) {
+    var dimmed = !isShown(d.id);
+    this.style.pointerEvents = dimmed ? 'none' : '';
+    if (dimmed) {
+      // not reachable with the keyboard either
+      this.setAttribute('tabindex', '-1');
+      this.setAttribute('aria-disabled', 'true');
+    } else {
+      this.removeAttribute('tabindex');
+      this.removeAttribute('aria-disabled');
+    }
+    var text = this.querySelector('text');
+    if (text) text.style.opacity = dimmed ? DIMMED_OPACITY : '';
+  });
+
+  filterCounter.textContent = technologies.length === 0
+    ? ''
+    : TechnologyFilter.summaryText(Object.keys(matching).length, technologies.length);
+  filterReset.hidden = !TechnologyFilter.isActive(filters);
+}
+
+// mirror the filters in the URL (type, status), keeping other parameters and the hash
+function syncFilterUrl() {
+  var params = new URLSearchParams(window.location.search);
+  params.delete('type');
+  params.delete('status');
+  var query = [params.toString(), TechnologyFilter.toQueryString(filters)].filter(Boolean).join('&');
+  window.history.replaceState(null, '', window.location.pathname + (query ? '?' + query : '') + window.location.hash);
+}
+
+function onFiltersChanged() {
+  filters = TechnologyFilter.normalizeFilters({ type: filterType.value, status: filterStatus.value });
+  applyFilters();
+  syncFilterUrl();
+}
+
+filterType.addEventListener('change', onFiltersChanged);
+filterStatus.addEventListener('change', onFiltersChanged);
+filterReset.addEventListener('click', function(event) {
+  event.preventDefault();
+  filterType.value = TechnologyFilter.ALL;
+  filterStatus.value = TechnologyFilter.ALL;
+  onFiltersChanged();
+  filterType.focus();
+});
 
 // ---- Theme switch ----
 var themeToggle = document.getElementById('theme-toggle');

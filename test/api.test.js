@@ -86,20 +86,99 @@ test('GET /api/technologies calls listTechnologies with no arguments', async () 
   });
 });
 
-test('GET /api/technologies ignores the status query parameter', async () => {
+// Fake database read that filters by status like the SQL does.
+const MIXED_ROWS = [
+  ...ROWS,
+  { number: 3, title: 'Kafka', description: 'Event streaming.', type: 'Data Management', status: 'TRIAL', trend: 'new' },
+  { number: 4, title: 'Hadoop', description: 'Batch processing.', type: 'Data Management', status: 'HOLD', trend: 'moved down' },
+];
+
+function fakeList() {
   const calls = [];
   const list = async (...args) => {
     calls.push(args);
-    return ROWS;
+    const [status] = args;
+    return status === undefined ? MIXED_ROWS : MIXED_ROWS.filter((r) => r.status === status);
   };
-  const queries = ['status=ADOPT', 'status=adopt', 'status=FOO', 'status=', 'status=ADOPT&status=TRIAL'];
+  return { list, calls };
+}
+
+test('GET /api/technologies?status=ADOPT returns only ADOPT technologies in order', async () => {
+  const { list, calls } = fakeList();
+  await withServer({ listTechnologies: list }, async (base) => {
+    const res = await fetch(`${base}/api/technologies?status=ADOPT`);
+    assert.equal(res.status, 200);
+    assert.match(res.headers.get('content-type'), /application\/json/);
+    const body = await res.json();
+    assert.deepEqual(body, ROWS);
+    assert.deepEqual(body.map((r) => r.number), [1, 2]);
+    assert.deepEqual(calls, [['ADOPT']]);
+  });
+});
+
+test('GET /api/technologies status filter is case-insensitive', async () => {
+  const { list, calls } = fakeList();
+  await withServer({ listTechnologies: list }, async (base) => {
+    for (const value of ['adopt', 'Adopt', 'ADOPT']) {
+      const res = await fetch(`${base}/api/technologies?status=${value}`);
+      assert.equal(res.status, 200, value);
+      assert.deepEqual(await res.json(), ROWS, value);
+    }
+    assert.deepEqual(calls, [['ADOPT'], ['ADOPT'], ['ADOPT']]);
+  });
+});
+
+test('GET /api/technologies without status is unchanged', async () => {
+  const { list, calls } = fakeList();
+  await withServer({ listTechnologies: list }, async (base) => {
+    const res = await fetch(`${base}/api/technologies`);
+    assert.equal(res.status, 200);
+    assert.deepEqual(await res.json(), MIXED_ROWS);
+    assert.deepEqual(calls, [[]]);
+  });
+});
+
+test('GET /api/technologies?status=FOO returns 400 listing the allowed values', async () => {
+  const { list, calls } = fakeList();
+  await withServer({ listTechnologies: list }, async (base) => {
+    const res = await fetch(`${base}/api/technologies?status=FOO`);
+    assert.equal(res.status, 400);
+    const body = await res.json();
+    assert.deepEqual(Object.keys(body.errors), ['status']);
+    for (const value of ['ADOPT', 'TRIAL', 'ASSESS', 'HOLD']) {
+      assert.match(body.errors.status, new RegExp(value));
+    }
+    assert.deepEqual(calls, []);
+  });
+});
+
+test('GET /api/technologies rejects empty, repeated, nested and prototype status values', async () => {
+  const { list, calls } = fakeList();
+  const queries = [
+    'status=',
+    'status=ADOPT&status=TRIAL',
+    'status[x]=1',
+    'status=constructor',
+    'status=toString',
+  ];
   await withServer({ listTechnologies: list }, async (base) => {
     for (const query of queries) {
       const res = await fetch(`${base}/api/technologies?${query}`);
-      assert.equal(res.status, 200, query);
-      assert.deepEqual(await res.json(), ROWS, query);
+      assert.equal(res.status, 400, query);
+      const body = await res.json();
+      assert.match(body.errors.status, /Status must be one of: ADOPT, TRIAL, ASSESS, HOLD/, query);
     }
-    assert.deepEqual(calls, queries.map(() => []));
+    assert.deepEqual(calls, []);
+  });
+});
+
+test('GET /api/technologies returns 500 when the database fails with a status filter', async () => {
+  await withSilencedConsoleError(async () => {
+    await withServer({ listTechnologies: async () => { throw new Error('connection refused'); } }, async (base) => {
+      const res = await fetch(`${base}/api/technologies?status=ADOPT`);
+      assert.equal(res.status, 500);
+      assert.equal((await res.json()).error, 'Failed to load technologies');
+    });
   });
 });
 

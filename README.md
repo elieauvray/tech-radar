@@ -127,6 +127,22 @@ no technology has that number.
 - `db/migrations/` holds the SQL schema; `node db/migrate.js` runs it and is safe to run more than once.
 - `node db/seed.js` loads `db/seed-data.json`, but only into a fresh table (no rows and no number ever issued), so redeploys never duplicate data. Numbers are reused after a delete (later technologies shift down), but the seed never runs again once the table has been used, even if every technology is deleted.
 
+### Filters
+
+Two dropdowns centred in the page header filter the radar by **Type**
+(Datastores, Data Management, Infrastructure, Language) and **Status** (ADOPT,
+TRIAL, ASSESS, HOLD). The two filters combine (AND). They apply on change, using
+the technologies already loaded from `GET /api/technologies` (no extra request):
+blips and legend entries that do not match are dimmed to 15% opacity and cannot
+be clicked, but they are not removed, so blips never move. A counter shows
+"Showing N of M technologies", and a "Reset" link appears while a filter is
+active. The filter logic lives in `docs/technology-filter.js`.
+
+The selection is kept in the URL, for example `/?type=Datastores&status=HOLD`
+(a value with spaces is encoded, as in `?type=Data+Management`), and restored on
+load. Unknown values are ignored, as if "All" were selected. Other query
+parameters and the hash are left alone.
+
 ### Look and feel
 
 The "Theme" button at the bottom left of the page switches between the

@@ -40,6 +40,30 @@ html[data-theme="upsun"] .add-technology-btn:focus-visible {
   outline-offset: 2px;
 }
 
+/* Type / Status filters: same font as the header, light counter and Reset link on the dark page */
+html[data-theme="upsun"] .header-filters {
+  font-family: var(--upsun-font);
+}
+html[data-theme="upsun"] .filter-row select {
+  border-color: rgba(255, 255, 255, 0.5);
+  background: rgba(11, 11, 30, 0.6);
+}
+html[data-theme="upsun"] .filter-row select:hover {
+  background: rgba(11, 11, 30, 0.8);
+}
+html[data-theme="upsun"] .filter-row select option {
+  background: var(--upsun-surface);
+}
+html[data-theme="upsun"] .filter-summary {
+  color: var(--upsun-text);
+}
+html[data-theme="upsun"] .filter-reset {
+  color: var(--upsun-lime);
+}
+html[data-theme="upsun"] .filter-reset:focus-visible {
+  outline-color: var(--upsun-lime);
+}
+
 /* modals */
 html[data-theme="upsun"] .modal-backdrop {
   background: rgba(5, 5, 15, 0.7);

@@ -11,6 +11,7 @@
 <script src="https://d3js.org/d3.v7.min.js"></script>
 <script src="radar.js"></script>
 <script src="technology-mapping.js"></script>
+<script src="technology-filter.js"></script>
 <script src="technology-validation.js"></script>
 <script src="theme-switcher.js"></script>
 <script>
@@ -28,6 +29,22 @@ document.documentElement.setAttribute('data-theme', ThemeSwitcher.loadTheme());
 
 <div class="radar-container">
 <svg id="radar"></svg>
+<div class="header-filters">
+  <div class="filter-row">
+    <label for="filter-type">Type</label>
+    <select id="filter-type" name="type">
+      <option value="">All types</option>
+    </select>
+    <label for="filter-status">Status</label>
+    <select id="filter-status" name="status">
+      <option value="">All statuses</option>
+    </select>
+  </div>
+  <p class="filter-summary">
+    <span id="filter-count" aria-live="polite"></span>
+    <button type="button" id="filter-reset" class="filter-reset" hidden>Reset</button>
+  </p>
+</div>
 <button type="button" id="add-technology" class="add-technology-btn">Add a technology</button>
 </div>
 
@@ -108,6 +125,89 @@ function fetchJson(url) {
 // the look and feel in use, also set as data-theme on <html> (see the head script)
 var currentTheme = ThemeSwitcher.normalizeTheme(document.documentElement.getAttribute('data-theme'));
 
+// ---- Type / Status filters ----
+// The filters only toggle the "dimmed" class on the blips and legend entries already drawn,
+// so nothing is re-rendered, no blip moves and the data loaded from the API is reused.
+var filters = TechnologyFilter.parseFilters(window.location.search);
+var filterType = document.getElementById('filter-type');
+var filterStatus = document.getElementById('filter-status');
+var filterCount = document.getElementById('filter-count');
+var filterReset = document.getElementById('filter-reset');
+
+function fillFilterOptions(select, values) {
+  values.forEach(function(value) {
+    var option = document.createElement('option');
+    option.value = value;
+    option.textContent = value;
+    select.appendChild(option);
+  });
+}
+
+fillFilterOptions(filterType, TechnologyFilter.TYPE_OPTIONS);
+fillFilterOptions(filterStatus, TechnologyFilter.STATUS_OPTIONS);
+
+function syncFilterControls() {
+  filterType.value = filters.type;
+  filterStatus.value = filters.status;
+}
+
+// whether a radar entry (numeric quadrant and ring) passes the current filters
+function entryMatches(entry) {
+  return TechnologyFilter.matches({
+    type: TechnologyMapping.QUADRANT_TO_TYPE[entry.quadrant],
+    status: TechnologyMapping.RING_TO_STATUS[entry.ring]
+  }, filters);
+}
+
+function applyFilters() {
+  // a dimmed blip ignores the pointer, so its tooltip bubble could stay on screen
+  d3.select('#bubble').style('opacity', 0);
+  d3.selectAll('#rink .blip').classed('dimmed', function(d) {
+    return !entryMatches(d);
+  });
+  d3.selectAll('a.legend-entry')
+    .classed('dimmed', function(d) {
+      return !entryMatches(d);
+    })
+    .attr('aria-disabled', function(d) {
+      return entryMatches(d) ? null : 'true';
+    })
+    .attr('tabindex', function(d) {
+      return entryMatches(d) ? null : '-1';
+    });
+  filterCount.textContent = TechnologyFilter.summaryText(
+    TechnologyFilter.countMatches(technologies, filters),
+    technologies.length
+  );
+  filterReset.hidden = !TechnologyFilter.isActive(filters);
+}
+
+function updateFilterUrl() {
+  var url = window.location.pathname +
+    TechnologyFilter.serializeFilters(filters, window.location.search) +
+    window.location.hash;
+  window.history.replaceState(null, '', url);
+}
+
+function onFilterChange() {
+  filters = TechnologyFilter.normalizeFilters({ type: filterType.value, status: filterStatus.value });
+  updateFilterUrl();
+  applyFilters();
+}
+
+filterType.addEventListener('change', onFilterChange);
+filterStatus.addEventListener('change', onFilterChange);
+filterReset.addEventListener('click', function() {
+  filters = TechnologyFilter.normalizeFilters({});
+  syncFilterControls();
+  updateFilterUrl();
+  applyFilters();
+  // the Reset link disappears, so keep the keyboard focus on a control
+  filterType.focus();
+});
+
+syncFilterControls();
+
 function render() {
   // colours, font, ring colours, title banner or blur, and logo of the current theme
   var theme = ThemeSwitcher.radarOptions(currentTheme);
@@ -134,9 +234,12 @@ function render() {
     // rebuilt on every render: radar_visualization mutates its entries
     entries: technologies.map(TechnologyMapping.toRadarEntry),
     on_entry_click: function(entry) {
+      // dimmed entries are inert (this also covers keyboard activation of legend links)
+      if (!entryMatches(entry)) return;
       showDetails(entry);
     }
   });
+  applyFilters();
 }
 
 // ---- Theme switch ----

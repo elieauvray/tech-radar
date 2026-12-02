@@ -148,6 +148,21 @@ its name to `THEMES` and its options to `RADAR_OPTIONS` in
 `docs/theme-switcher.js`, then add a stylesheet scoped by its `data-theme`
 value. The Upsun palette is an approximation of upsun.com.
 
+### Filters
+
+Two dropdowns in the page header, **Type** (Datastores, Data Management,
+Infrastructure, Language) and **Status** (ADOPT, TRIAL, ASSESS, HOLD), filter the
+radar. They combine with AND and apply immediately, using the technologies
+already loaded from `GET /api/technologies` (no extra request). Blips and legend
+entries that do not match are dimmed and cannot be clicked, but they stay in
+place. A counter shows "Showing N of M technologies", and a "Reset" link
+appears while a filter is active.
+
+The selection is kept in the URL, for example `?type=Datastores&status=HOLD`
+(parameters `type` and `status`, values matched exactly). Opening such a URL
+applies the filters; unknown values are ignored. The logic lives in
+`docs/technology-filter.js`.
+
 ## Deployment
 
 ### Deploying on Upsun

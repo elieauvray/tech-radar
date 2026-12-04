@@ -11,6 +11,7 @@
 <script src="https://d3js.org/d3.v7.min.js"></script>
 <script src="radar.js"></script>
 <script src="technology-mapping.js"></script>
+<script src="technology-filter.js"></script>
 <script src="technology-validation.js"></script>
 <script src="theme-switcher.js"></script>
 <script>
@@ -28,6 +29,22 @@ document.documentElement.setAttribute('data-theme', ThemeSwitcher.loadTheme());
 
 <div class="radar-container">
 <svg id="radar"></svg>
+<div class="filter-bar">
+<div class="filter-controls">
+<div class="filter-control">
+<label for="filter-type">Type</label>
+<select id="filter-type" class="filter-select"></select>
+</div>
+<div class="filter-control">
+<label for="filter-status">Status</label>
+<select id="filter-status" class="filter-select"></select>
+</div>
+</div>
+<p class="filter-summary">
+<span id="filter-count" class="filter-count" aria-live="polite"></span>
+<a href="#" id="filter-reset" class="filter-reset" hidden>Reset</a>
+</p>
+</div>
 <button type="button" id="add-technology" class="add-technology-btn">Add a technology</button>
 </div>
 
@@ -134,10 +151,109 @@ function render() {
     // rebuilt on every render: radar_visualization mutates its entries
     entries: technologies.map(TechnologyMapping.toRadarEntry),
     on_entry_click: function(entry) {
+      // guard: a dimmed (non-matching) entry never opens its details
+      var row = findRow(entry.id);
+      if (row && !TechnologyFilter.matches(row, filters)) return;
       showDetails(entry);
     }
   });
+  // the redraw replaced the blips and the legend: dim them again
+  applyFilters();
 }
+
+// ---- Type / Status filters ----
+var DIMMED_OPACITY = 0.15;
+// the selected filters, read from the URL once at startup (unknown values are ignored)
+var filters = TechnologyFilter.parseQuery(window.location.search);
+var filterType = document.getElementById('filter-type');
+var filterStatus = document.getElementById('filter-status');
+var filterCount = document.getElementById('filter-count');
+var filterReset = document.getElementById('filter-reset');
+
+function fillFilterSelect(select, allLabel, options) {
+  var all = document.createElement('option');
+  all.value = TechnologyFilter.ALL;
+  all.textContent = allLabel;
+  select.appendChild(all);
+  options.forEach(function(value) {
+    var option = document.createElement('option');
+    option.value = value;
+    option.textContent = value;
+    select.appendChild(option);
+  });
+}
+
+fillFilterSelect(filterType, 'All types', TechnologyFilter.TYPE_OPTIONS);
+fillFilterSelect(filterStatus, 'All statuses', TechnologyFilter.STATUS_OPTIONS);
+
+function syncFilterSelects() {
+  filterType.value = filters.type;
+  filterStatus.value = filters.status;
+}
+
+// the technology behind a drawn entry id (the id is String(row.number)), or null
+function findRow(id) {
+  for (var i = 0; i < technologies.length; i++) {
+    if (String(technologies[i].number) === String(id)) return technologies[i];
+  }
+  return null;
+}
+
+// dims the non-matching blips and legend entries in place: nothing is redrawn,
+// so the blips never move. An unknown entry is left as it is.
+function applyFilters() {
+  function matching(d) {
+    var row = d ? findRow(d.id) : null;
+    return !row || TechnologyFilter.matches(row, filters);
+  }
+  d3.selectAll('#radar .blip').each(function(d) {
+    var match = matching(d);
+    d3.select(this)
+      .style('opacity', match ? null : DIMMED_OPACITY)
+      .style('pointer-events', match ? null : 'none');
+  });
+  // the legend entries are links: also take the dimmed ones out of the tab order
+  d3.selectAll('#radar a.legend-entry').each(function(d) {
+    var match = matching(d);
+    d3.select(this)
+      .style('opacity', match ? null : DIMMED_OPACITY)
+      .style('pointer-events', match ? null : 'none')
+      .attr('tabindex', match ? null : '-1')
+      .attr('aria-disabled', match ? null : 'true');
+  });
+  filterCount.textContent = configData
+    ? 'Showing ' + TechnologyFilter.countMatches(technologies, filters) + ' of ' + technologies.length + ' technologies'
+    : '';
+  filterReset.hidden = !TechnologyFilter.isActive(filters);
+}
+
+// mirrors the filters in the URL without adding a history entry
+function updateFilterUrl() {
+  var query = TechnologyFilter.buildQuery(filters, window.location.search);
+  if (query === window.location.search) return;
+  window.history.replaceState(null, '', window.location.pathname + query + window.location.hash);
+}
+
+function onFilterChange() {
+  filters = TechnologyFilter.normalizeFilters({ type: filterType.value, status: filterStatus.value });
+  applyFilters();
+  updateFilterUrl();
+}
+
+filterType.addEventListener('change', onFilterChange);
+filterStatus.addEventListener('change', onFilterChange);
+filterReset.addEventListener('click', function(event) {
+  event.preventDefault();
+  filters = TechnologyFilter.normalizeFilters(TechnologyFilter.DEFAULT_FILTERS);
+  syncFilterSelects();
+  applyFilters();
+  updateFilterUrl();
+  // the Reset link is now hidden: keep the keyboard focus in the filters
+  filterType.focus();
+});
+
+syncFilterSelects();
+applyFilters();
 
 // ---- Theme switch ----
 var themeToggle = document.getElementById('theme-toggle');

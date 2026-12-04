@@ -42,6 +42,95 @@ li {
   background: #f2f2f2;
 }
 
+/*
+ * Type / Status filters, overlaid on the radar header (the header itself is drawn
+ * inside the SVG). The bar is centred over the radar width. The dropdowns sit in
+ * the 51px title band, the counter and the Reset link just below it.
+ * The bar ignores the pointer except for its controls.
+ */
+.filter-bar {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 0;
+  pointer-events: none;
+  font-family: Arial, Helvetica, sans-serif;
+}
+.filter-controls {
+  position: absolute;
+  top: 9px;
+  left: 0;
+  right: 0;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 20px;
+}
+.filter-control {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  pointer-events: auto;
+}
+.filter-control label {
+  color: #fff;
+  font-size: 13px;
+  font-weight: bold;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6);
+}
+.filter-select {
+  box-sizing: border-box;
+  height: 32px;
+  padding: 0 10px;
+  border: 1px solid rgba(255, 255, 255, 0.6);
+  border-radius: 6px;
+  background: rgba(0, 0, 0, 0.45);
+  color: #fff;
+  color-scheme: dark;
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
+.filter-select:hover {
+  background: rgba(0, 0, 0, 0.6);
+}
+.filter-select:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+/* the open list is drawn by the browser: keep it dark so white text stays readable */
+.filter-select option {
+  background: #1a1a1a;
+  color: #fff;
+}
+.filter-summary {
+  position: absolute;
+  top: 56px;
+  left: 0;
+  right: 0;
+  margin: 0;
+  display: flex;
+  justify-content: center;
+  align-items: baseline;
+  gap: 12px;
+  font-size: 13px;
+  color: #333;
+}
+.filter-count {
+  pointer-events: auto;
+}
+.filter-reset {
+  pointer-events: auto;
+  color: #e9041e;
+  font-weight: bold;
+  text-decoration: underline;
+}
+.filter-reset:hover,
+.filter-reset:focus-visible {
+  text-decoration: none;
+}
+
 /* theme switch button, fixed at the bottom left of the viewport (below the modals) */
 .theme-toggle-btn {
   position: fixed;

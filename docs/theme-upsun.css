@@ -40,6 +40,31 @@ html[data-theme="upsun"] .add-technology-btn:focus-visible {
   outline-offset: 2px;
 }
 
+/* Type / Status filters: same dark translucent look, Upsun font, light text under the band */
+html[data-theme="upsun"] .filter-bar {
+  font-family: var(--upsun-font);
+}
+html[data-theme="upsun"] .filter-select {
+  border-color: rgba(255, 255, 255, 0.5);
+  background: rgba(11, 11, 30, 0.6);
+}
+html[data-theme="upsun"] .filter-select:hover {
+  background: rgba(11, 11, 30, 0.8);
+}
+html[data-theme="upsun"] .filter-select:focus-visible {
+  outline-color: var(--upsun-lime);
+}
+html[data-theme="upsun"] .filter-select option {
+  background: var(--upsun-surface);
+  color: var(--upsun-text);
+}
+html[data-theme="upsun"] .filter-summary {
+  color: var(--upsun-muted);
+}
+html[data-theme="upsun"] .filter-reset {
+  color: var(--upsun-lime);
+}
+
 /* modals */
 html[data-theme="upsun"] .modal-backdrop {
   background: rgba(5, 5, 15, 0.7);

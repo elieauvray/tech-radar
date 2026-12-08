@@ -40,6 +40,33 @@ html[data-theme="upsun"] .add-technology-btn:focus-visible {
   outline-offset: 2px;
 }
 
+/* Type / Status filters: same translucent dark controls over the purple glow */
+html[data-theme="upsun"] .radar-filters {
+  font-family: var(--upsun-font);
+}
+html[data-theme="upsun"] .filter-control select {
+  border-color: rgba(255, 255, 255, 0.5);
+  border-radius: 999px;
+  padding: 0 12px;
+  background: rgba(11, 11, 30, 0.6);
+}
+html[data-theme="upsun"] .filter-control select option {
+  background: var(--upsun-surface);
+  color: var(--upsun-text);
+}
+html[data-theme="upsun"] .filter-control select:focus-visible {
+  outline-color: var(--upsun-lime);
+}
+html[data-theme="upsun"] .filter-status {
+  color: var(--upsun-muted);
+}
+html[data-theme="upsun"] .link-btn {
+  color: var(--upsun-lime);
+}
+html[data-theme="upsun"] .link-btn:focus-visible {
+  outline-color: var(--upsun-lime);
+}
+
 /* modals */
 html[data-theme="upsun"] .modal-backdrop {
   background: rgba(5, 5, 15, 0.7);

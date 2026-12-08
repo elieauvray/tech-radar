@@ -11,6 +11,7 @@
 <script src="https://d3js.org/d3.v7.min.js"></script>
 <script src="radar.js"></script>
 <script src="technology-mapping.js"></script>
+<script src="technology-filter.js"></script>
 <script src="technology-validation.js"></script>
 <script src="theme-switcher.js"></script>
 <script>
@@ -28,6 +29,22 @@ document.documentElement.setAttribute('data-theme', ThemeSwitcher.loadTheme());
 
 <div class="radar-container">
 <svg id="radar"></svg>
+<div class="radar-filters">
+<div class="filter-controls">
+<div class="filter-control">
+<label for="filter-type">Type</label>
+<select id="filter-type" name="type"></select>
+</div>
+<div class="filter-control">
+<label for="filter-status">Status</label>
+<select id="filter-status" name="status"></select>
+</div>
+</div>
+<div class="filter-status">
+<p id="filter-counter" aria-live="polite"></p>
+<button type="button" id="filter-reset" class="link-btn" hidden>Reset</button>
+</div>
+</div>
 <button type="button" id="add-technology" class="add-technology-btn">Add a technology</button>
 </div>
 
@@ -95,6 +112,12 @@ var configData = null;
 // true after a delete or an insert until the renumbered list has been reloaded: until
 // then the drawn numbers may point at a different technology on the server
 var listStale = false;
+// the active Type / Status filters, from the URL on load (unknown values count as "All")
+var filters = TechnologyFilter.parseQuery(window.location.search);
+// handle returned by radar_visualization, used to dim entries without a redraw
+var radarHandle = null;
+// true once the technologies have been loaded (the counter stays empty before)
+var dataLoaded = false;
 
 function fetchJson(url) {
   return fetch(url).then(function(response) {
@@ -108,11 +131,19 @@ function fetchJson(url) {
 // the look and feel in use, also set as data-theme on <html> (see the head script)
 var currentTheme = ThemeSwitcher.normalizeTheme(document.documentElement.getAttribute('data-theme'));
 
+// true for a radar entry that does not match the current filters
+function isDimmed(entry) {
+  return !TechnologyFilter.matches({
+    type: TechnologyMapping.quadrantToType(entry.quadrant),
+    status: TechnologyMapping.ringToStatus(entry.ring)
+  }, filters);
+}
+
 function render() {
   // colours, font, ring colours, title banner or blur, and logo of the current theme
   var theme = ThemeSwitcher.radarOptions(currentTheme);
   var ringNames = ["ADOPT", "TRIAL", "ASSESS", "HOLD"];
-  radar_visualization({
+  radarHandle = radar_visualization({
     repo_url: "https://github.com/zalando/tech-radar",
     title: theme.title,
     title_logo: theme.title_logo,
@@ -133,11 +164,80 @@ function render() {
     }),
     // rebuilt on every render: radar_visualization mutates its entries
     entries: technologies.map(TechnologyMapping.toRadarEntry),
+    // dimmed from the first draw, so a shared URL shows the filtered view at once
+    is_dimmed: isDimmed,
     on_entry_click: function(entry) {
       showDetails(entry);
     }
   });
 }
+
+// ---- Type / Status filters ----
+var filterType = document.getElementById('filter-type');
+var filterStatus = document.getElementById('filter-status');
+var filterCounter = document.getElementById('filter-counter');
+var filterReset = document.getElementById('filter-reset');
+
+function fillFilterSelect(select, allLabel, values, selected) {
+  var all = document.createElement('option');
+  all.value = TechnologyFilter.ALL;
+  all.textContent = allLabel;
+  select.appendChild(all);
+  values.forEach(function(value) {
+    var option = document.createElement('option');
+    option.value = value;
+    option.textContent = value;
+    select.appendChild(option);
+  });
+  select.value = selected;
+}
+
+fillFilterSelect(filterType, 'All types', TechnologyFilter.TYPE_OPTIONS, filters.type);
+fillFilterSelect(filterStatus, 'All statuses', TechnologyFilter.STATUS_OPTIONS, filters.status);
+
+function updateFilterSummary() {
+  filterReset.hidden = !TechnologyFilter.isActive(filters);
+  if (!dataLoaded) {
+    filterCounter.textContent = '';
+    return;
+  }
+  filterCounter.textContent = 'Showing ' + TechnologyFilter.countMatches(technologies, filters) +
+    ' of ' + technologies.length + ' technologies';
+}
+
+// keep ?type=&status= in the address bar, without adding history entries
+function syncFilterUrl() {
+  var params = new URLSearchParams(window.location.search);
+  params.delete('type');
+  params.delete('status');
+  new URLSearchParams(TechnologyFilter.toQuery(filters)).forEach(function(value, key) {
+    params.set(key, value);
+  });
+  var query = params.toString();
+  try {
+    window.history.replaceState(null, '', window.location.pathname + (query ? '?' + query : '') + window.location.hash);
+  } catch (err) {
+    console.log('Could not update the URL', err);
+  }
+}
+
+function applyFilters() {
+  filters = TechnologyFilter.normalizeFilters({ type: filterType.value, status: filterStatus.value });
+  if (radarHandle) radarHandle.set_dimmed(isDimmed);
+  updateFilterSummary();
+  syncFilterUrl();
+}
+
+filterType.addEventListener('change', applyFilters);
+filterStatus.addEventListener('change', applyFilters);
+filterReset.addEventListener('click', function() {
+  filterType.value = TechnologyFilter.ALL;
+  filterStatus.value = TechnologyFilter.ALL;
+  applyFilters();
+  filterType.focus();
+});
+
+updateFilterSummary();
 
 // ---- Theme switch ----
 var themeToggle = document.getElementById('theme-toggle');
@@ -167,9 +267,13 @@ function loadAndRender() {
     technologies = results[0];
     configData = results[1];
     listStale = false;
+    dataLoaded = true;
     render();
+    updateFilterSummary();
   }).catch(function(err) {
     console.log('Error loading radar data', err);
+    dataLoaded = false;
+    updateFilterSummary();
   });
 }
 

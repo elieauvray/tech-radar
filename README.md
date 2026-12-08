@@ -76,6 +76,8 @@ radar_visualization({
   links_in_new_tabs: true,
   // Optional: function(entry, event) called when a blip or its legend entry is clicked.
   // on_entry_click: function (entry) { console.log(entry.id, entry.label); },
+  // Optional: function(entry) returning true for entries to dim (see below).
+  // is_dimmed: function (entry) { return entry.ring === 3; },
   entries: [
    {
       label: "Some Entry",
@@ -93,6 +95,12 @@ radar_visualization({
 
 Entries are positioned automatically so that they don't overlap. The "scale" parameter can help
 in adjusting the size of the radar.
+
+`radar_visualization()` returns a handle with one method, `set_dimmed(fn)`. Entries
+for which `is_dimmed(entry)` (or the `fn` passed later to `set_dimmed`) returns true
+fade to 15% opacity and become inert: no click, no hover bubble, and their legend
+links leave the tab order. `set_dimmed(fn)` re-applies the new predicate in place,
+without redrawing, so blips never move. Pass `null` to clear the dimming.
 
 As a working example, you can check out `docs/index.html` &mdash; the source of our [public Tech
 Radar](http://zalando.github.io/tech-radar/).
@@ -126,6 +134,16 @@ no technology has that number.
 
 - `db/migrations/` holds the SQL schema; `node db/migrate.js` runs it and is safe to run more than once.
 - `node db/seed.js` loads `db/seed-data.json`, but only into a fresh table (no rows and no number ever issued), so redeploys never duplicate data. Numbers are reused after a delete (later technologies shift down), but the seed never runs again once the table has been used, even if every technology is deleted.
+
+### Filters
+
+The Type and Status dropdowns in the header dim the technologies that do not
+match (both filters combine with AND), using the data already loaded from
+`GET /api/technologies`. A "Showing N of M technologies" counter sits under the
+dropdowns, and a "Reset" link appears while a filter is active. The selection is
+kept in the URL as `?type=Datastores&status=HOLD` (updated with `replaceState`),
+and unknown values are ignored on load. The logic lives in
+`docs/technology-filter.js`.
 
 ### Look and feel
 

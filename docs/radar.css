@@ -42,6 +42,88 @@ li {
   background: #f2f2f2;
 }
 
+/*
+ * Type / Status filters, centred on the radar and laid over the title band that
+ * the SVG draws (band at about y 44-95). The dropdowns have a translucent dark
+ * background and white text, so they read on any band colour; the counter and
+ * Reset link sit just below the band, on the page background.
+ */
+.radar-filters {
+  position: absolute;
+  top: 53px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  font-family: Arial, Helvetica, sans-serif;
+  font-size: 14px;
+}
+.filter-controls {
+  display: flex;
+  gap: 12px;
+}
+.filter-control {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.filter-control label {
+  color: #fff;
+  font-size: 12px;
+  font-weight: bold;
+}
+.filter-control select {
+  box-sizing: border-box;
+  height: 32px;
+  padding: 0 8px;
+  border: 1px solid rgba(255, 255, 255, 0.6);
+  border-radius: 6px;
+  background: rgba(0, 0, 0, 0.45);
+  color: #fff;
+  font: inherit;
+  cursor: pointer;
+}
+.filter-control select option {
+  background: #222;
+  color: #fff;
+}
+.filter-control select:hover {
+  border-color: #fff;
+}
+.filter-control select:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+.filter-status {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 14px;
+  color: #444;
+  font-size: 13px;
+  white-space: nowrap;
+}
+.filter-status p {
+  margin: 0;
+}
+.link-btn {
+  padding: 0;
+  border: none;
+  background: none;
+  color: #e9041e;
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.link-btn:hover {
+  text-decoration: none;
+}
+.link-btn:focus-visible {
+  outline: 2px solid #e9041e;
+  outline-offset: 2px;
+}
+
 /* theme switch button, fixed at the bottom left of the viewport (below the modals) */
 .theme-toggle-btn {
   position: fixed;

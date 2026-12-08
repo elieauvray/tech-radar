@@ -44,6 +44,7 @@ function radar_visualization(config) {
   config.title_offset = config.title_offset || { x: -675, y: -420 };
   config.title_logo = config.title_logo || null;  // optional { url, width, height }
   config.on_entry_click = (typeof config.on_entry_click === "function") ? config.on_entry_click : null;  // optional function(entry, event)
+  config.is_dimmed = (typeof config.is_dimmed === "function") ? config.is_dimmed : null;  // optional function(entry) -> boolean, true to dim the entry and make it inert; see the set_dimmed handle returned at the end
   config.title_suffix = config.title_suffix || "";  // optional text drawn after the logo
   var default_title_banner = { height: 51, from: "#000000", to: "#e9041e", text_color: "#fff" };  // width defaults to reaching the right edge
   config.title_banner = ("title_banner" in config) ? (config.title_banner ? Object.assign({}, default_title_banner, config.title_banner) : null) : default_title_banner;  // optional gradient band behind the title, null to disable
@@ -716,4 +717,48 @@ function radar_visualization(config) {
   if (config.print_ring_descriptions_table) {
     ringDescriptionsTable();
   }
+
+  // dim the entries for which is_dimmed(entry) is true, in place: blips and
+  // legend entries fade, become unclickable (no click, no hover bubble) and the
+  // legend links leave the tab order. Nothing is redrawn, so nothing moves.
+  var dimmed_opacity = 0.15;
+  var is_dimmed = (typeof config.is_dimmed === "function") ? config.is_dimmed : null;
+
+  function apply_dimming() {
+    hideBubble();
+    // drop a hover highlight that a filter change would otherwise leave behind
+    blips.each(function(d) {
+      if (document.getElementById("legendItem" + d.id)) unhighlightLegendItem(d);
+    });
+
+    blips.each(function(d) {
+      var dim = is_dimmed ? !!is_dimmed(d) : false;
+      d3.select(this)
+        .style("opacity", dim ? dimmed_opacity : null)
+        .style("pointer-events", dim ? "none" : null);
+      if (config.on_entry_click) {
+        d3.select(this).style("cursor", dim ? "default" : "pointer");
+      }
+    });
+
+    radar.selectAll("a.legend-entry").each(function(d) {
+      var dim = is_dimmed ? !!is_dimmed(d) : false;
+      d3.select(this)
+        .style("opacity", dim ? dimmed_opacity : null)
+        .style("pointer-events", dim ? "none" : null)
+        .style("cursor", dim ? "default" : null)
+        .attr("tabindex", dim ? -1 : null)
+        .attr("aria-disabled", dim ? "true" : null);
+    });
+  }
+
+  apply_dimming();
+
+  return {
+    // replace the dimming predicate (or pass null to clear it) and re-apply it
+    set_dimmed: function(fn) {
+      is_dimmed = (typeof fn === "function") ? fn : null;
+      apply_dimming();
+    }
+  };
 }
